@@ -1,0 +1,607 @@
+openapi: 3.0.2
+info:
+  title: Smart Light API
+  description: |
+   The Smart Light API provides an interface for real-time controlling and managing a smart lightning system. 
+   It allows developers and applications to discover lights, adjust their state, apply dynamic effects, and manage lighting modes. 
+   
+   This API is designed for integration with home automation platforms, mobile apps, and custom smart home solutions. 
+   
+   **All requests require a valid API Key passed via the `X-API-Key` header**.
+  contact:
+    name: Mariusz Lewandowski
+    email: marlewandowski09@gmail.com
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+  version: 1.0.0
+servers:
+  - url: https://api.smart.light.mlproject.com
+tags:
+  - name: Light Management
+    description: Discover, create, update, and remove smart lights.
+  - name: Effects & Modes
+    description: Apply dynamic lighting effects and switch between operational modes.
+security:
+  - ApiKeyAuth: []
+paths:
+  /v1/lights:
+    get:
+      tags:
+        - Light Management
+      summary: List all lights
+      description: Returns a list of all smart lights currently registered in the system. This includes metadata like device names and real-time state information. If no devices are found, an empty array is returned.
+      operationId: getLights
+      responses:
+        '200':
+          description: A list of all available lights
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Light'
+              examples:
+                sample:
+                  value:
+                    - id: light_1
+                      name: Bathroom Lamp
+                      power: on
+                      brightness: 0.7
+                      color: warm_white
+                      effect: none
+                      mode: standard
+        '401':
+          description: Unauthorized - Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthorized:
+                  value:
+                    message: Invalid API key
+                    code: UNAUTHORIZED
+        '404':
+          description: No lights found in the system
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notFound:
+                  value:
+                    message: No lights found
+                    code: LIGHTS_NOT_FOUND
+    post:
+      tags:
+        - Light Management
+      summary: Add a new light
+      description: Registers a new smart light in the system.
+      operationId: addLight
+      requestBody:
+        description: Light configuration to be created
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLightRequest'
+      responses:
+        '201':
+          description: Light successfully created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Light'
+              examples:
+                created:
+                  value:
+                    id: light_2
+                    name: Kitchen Lamp
+                    power: off
+                    brightness: 0.5
+                    color: cool_white
+                    effect: none
+                    mode: standard
+          headers:
+            Location:
+              description: URI of the newly created light
+              schema:
+                type: string
+                format: uri
+                example: https://api.smart.light.mlproject.com/v1/lights/light_2
+        '401':
+          description: Unauthorized - Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthorized:
+                  value:
+                    message: Invalid API key
+                    code: UNAUTHORIZED
+
+  /v1/lights/{lightId}:
+    get:
+      tags:
+        - Light Management
+      summary: Get light details
+      description: Retrieves detailed information about a specific smart light by its ID.
+      operationId: getLightById
+      parameters:
+        - $ref: '#/components/parameters/lightIdParam'
+      responses:
+        '200':
+          description: Light details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Light'
+              examples:
+                found:
+                  value:
+                    id: light_1
+                    name: Bathroom Lamp
+                    power: on
+                    brightness: 0.7
+                    color: warm_white
+                    effect: none
+                    mode: standard
+        '401':
+          description: Unauthorized - Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthorized:
+                  value:
+                    message: Invalid API key
+                    code: UNAUTHORIZED
+        '404':
+          description: Light with the specified ID was not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notFound:
+                  value:
+                    message: Light not found
+                    code: LIGHT_NOT_FOUND
+
+    patch:
+      tags:
+        - Light Management
+      summary: Update light
+      description: | 
+        Performs a partial update of the light's attributes. Only the fields provided in the request body will be modified. 
+        This endpoint supports changing the power state, brightness, color, and name of the light. 
+        
+        **Note**: Adjusting attributes on a device that is 'off' will update the settings but will not automatically turn the device 'on'.
+      operationId: updateLight
+      parameters:
+        - $ref: '#/components/parameters/lightIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLightRequest'
+      responses:
+        '200':
+          description: Light updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Light'
+              examples:
+                updated:
+                  value:
+                    id: light_1
+                    name: Bathroom Lamp
+                    power: off
+                    brightness: 0.3
+                    color: blue
+                    effect: none
+                    mode: standard
+        '401':
+          description: Unauthorized - Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthorized:
+                  value:
+                    message: Invalid API key
+                    code: UNAUTHORIZED
+        '404':
+          description: Light not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notFound:
+                  value:
+                    message: Light not found
+                    code: LIGHT_NOT_FOUND
+
+    delete:
+      tags:
+        - Light Management
+      summary: Remove a light
+      description: Removes a smart light from the system permanently.
+      operationId: deleteLight
+      parameters:
+        - $ref: '#/components/parameters/lightIdParam'
+      responses:
+        '204':
+          description: Light deleted successfully
+        '401':
+          description: Unauthorized - Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthorized:
+                  value:
+                    message: Invalid API key
+                    code: UNAUTHORIZED
+        '404':
+          description: Light not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notFound:
+                  value:
+                    message: Light not found
+                    code: LIGHT_NOT_FOUND
+
+  /v1/lights/{lightId}/toggle:
+    post:
+      tags:
+        - Light Management
+      summary: Toggle light power state
+      description: Turns the light on or off. 
+      operationId: toggleLight
+      parameters:
+        - $ref: '#/components/parameters/lightIdParam'
+      responses:
+        '200':
+          description: Light toggled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Light'
+              examples:
+                toggled:
+                  value:
+                    id: light_1
+                    name: Bathroom Lamp
+                    power: off
+                    brightness: 0.7
+                    color: warm_white
+                    effect: none
+                    mode: standard
+        '401':
+          description: Unauthorized - Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthorized:
+                  value:
+                    message: Invalid API key
+                    code: UNAUTHORIZED
+        '404':
+          description: Light not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notFound:
+                  value:
+                    message: Light not found
+                    code: LIGHT_NOT_FOUND
+
+  /v1/lights/{lightId}/reset:
+    post:
+      tags:
+        - Light Management
+      summary: Reset light to default settings
+      description: Restores the light to factory default settings (power on, full brightness, neutral white, no effect, standard mode).
+      operationId: resetLight
+      parameters:
+        - $ref: '#/components/parameters/lightIdParam'
+      responses:
+        '200':
+          description: Light reset to default settings successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Light'
+              examples:
+                reset:
+                  value:
+                    id: light_1
+                    name: Bathroom Lamp
+                    power: on
+                    brightness: 1
+                    color: neutral_white
+                    effect: none
+                    mode: standard
+        '401':
+          description: Unauthorized - Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthorized:
+                  value:
+                    message: Invalid API key
+                    code: UNAUTHORIZED
+        '404':
+          description: Light not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notFound:
+                  value:
+                    message: Light not found
+                    code: LIGHT_NOT_FOUND
+
+  /v1/lights/{lightId}/effects/{effectName}:
+    post:
+      tags:
+        - Effects & Modes
+      summary: Apply lighting effect
+      description: |
+        Applies one of the supported dynamic lighting effects to the specified light.
+        
+        The effect will run continuously in the background until replaced by a different effect, 
+        the light is powered off, or reset to default settings.
+        
+        **Supported effects:**
+        
+        | Effect       | Description                                      |
+        |--------------|--------------------------------------------------|
+        | `none`       | Disables any active effect (static light)        |
+        | `pulse`      | Smooth pulsing effect (light fades in and out)   |
+        | `breathe`    | Gentle, slow breathing animation                 |
+        | `color_loop` | Continuous cycling through colors (red, green, blue, white) |      
+      
+      operationId: effectLight
+      parameters:
+        - $ref: '#/components/parameters/lightIdParam'
+        - name: effectName
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [none, pulse, breathe, color_loop]
+            description: Name of the effect to apply
+      responses:
+        '200':
+          description: Effect applied successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Light'
+              examples:
+                effectApplied:
+                  value:
+                    id: light_1
+                    name: Bathroom Lamp
+                    power: on
+                    brightness: 0.7
+                    color: red
+                    effect: pulse
+                    mode: standard
+        '401':
+          description: Unauthorized - Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthorized:
+                  value:
+                    message: Invalid API key
+                    code: UNAUTHORIZED
+        '400':
+          description: Invalid effect name provided
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                invalid:
+                  value:
+                    message: Invalid effect
+                    code: INVALID_EFFECT
+        '404':
+          description: Light not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notFound:
+                  value:
+                    message: Light not found
+                    code: LIGHT_NOT_FOUND
+
+  /v1/lights/{lightId}/modes/{modeName}:
+    post:
+      tags:
+        - Effects & Modes
+      summary: Set lighting mode
+      description: | 
+        Switches the light to a predefined operational mode. Modes typically adjust brightness levels 
+        and color temperatures to suit different scenarios. 
+        
+        **Supported modes**:
+        | Mode | Description |
+        | ---- | ----------- |
+        | `standard` | Full brightness, neutral white |
+        | `night` | Low brightness, warm white |
+        | `focus` | High brightness, cool white | 
+        | `relax` | Medium brightness, warm white |
+
+      operationId: modeLight
+      parameters:
+        - $ref: '#/components/parameters/lightIdParam'
+        - name: modeName
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [standard, night, focus, relax]
+            description: Name of the mode to enable
+      responses:
+        '200':
+          description: Mode enabled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Light'
+              examples:
+                modeApplied:
+                  value:
+                    id: light_1
+                    name: Bedroom Lamp
+                    power: on
+                    brightness: 0.2
+                    color: warm_white
+                    effect: none
+                    mode: night
+        '401':
+          description: Unauthorized - Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthorized:
+                  value:
+                    message: Invalid API key
+                    code: UNAUTHORIZED
+        '404':
+          description: Light not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notFound:
+                  value:
+                    message: Light not found
+                    code: LIGHT_NOT_FOUND
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      description: API key required to authenticate all requests
+      name: X-API-Key
+      in: header
+
+  parameters:
+    lightIdParam:
+      name: lightId
+      in: path
+      description: Unique identifier of the smart light
+      required: true
+      schema:
+        type: string
+        example: light_1
+
+  schemas:
+    CreateLightRequest:
+      type: object
+      required:
+        - name
+        - power
+      properties:
+        name:
+          type: string
+          description: User-friendly name for the light
+          example: Bathroom Lamp
+        power:
+          type: string
+          description: Current power state of the light (on or off)
+          enum: [on, off]
+        brightness:
+          type: number
+          description: Brightness level (0.0 = off, 1.0 = maximum)
+          minimum: 0
+          maximum: 1
+          example: 0.7
+        color:
+          type: string
+          description: Current color setting of the light
+          enum: [red, green, blue, warm_white, cool_white, neutral_white]
+        effect:
+          type: string
+          description: Active lighting effect applied to the light
+          enum: [none, pulse, breathe, color_loop]
+        mode:
+          type: string
+          description: Current operating mode of the light
+          enum: [standard, night, focus, relax]
+
+    UpdateLightRequest:
+      type: object
+      description: Partial update object. Only the provided fields will be modified.
+      properties:
+        name:
+          type: string
+          description: New name for the light
+          example: Living Room Lamp
+        power:
+          type: string
+          enum: [on, off]
+          example: off
+        brightness:
+          type: number
+          description: New brightness level (0 to 1)
+          minimum: 0
+          maximum: 1
+          example: 0.8
+        color:
+          type: string
+          description: New color of the light
+          enum: [red, green, blue, warm_white, cool_white, neutral_white]
+          example: cool_white
+
+    Light:
+      allOf:
+        - $ref: '#/components/schemas/CreateLightRequest'
+        - type: object
+          properties:
+            id:
+              type: string
+              readOnly: true
+              description: System-generated unique identifier for the light
+              example: light_1
+
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Light not found
+        code:
+          type: string
+          example: LIGHT_NOT_FOUND
